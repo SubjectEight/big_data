@@ -1,0 +1,42 @@
+PS C:\Users\asus\Desktop\项目实践\big_data\data> python code\run_clickhouse_big.py
+运行模式: clickhouse
+输出目录: C:\Users\asus\Desktop\项目实践\big_data\data
+[计时] ClickHouse连接: 0.55 秒
+ClickHouse表: products=`products_big`, daily_prices=`daily_prices_big`, categories=`categories`
+正在从 ClickHouse 查询整体 CPI...
+[计时] ClickHouse整体CPI查询: 519.27 秒
+正在从 ClickHouse 查询主要二级分类 CPI...
+[计时] ClickHouse分类CPI查询: 1059.20 秒
+基期: 2025-05-20, 基期加权平均价格: 1108.7732
+[计时] ClickHouse数据规模统计: 0.25 秒
+findfont: Failed to find font weight bold, now using 400.
+整体 CPI 图已保存至 C:\Users\asus\Desktop\项目实践\big_data\data\CPI_trend_overall.png
+[计时] 绘制整体CPI图: 0.82 秒
+分类 CPI 图已保存至 C:\Users\asus\Desktop\项目实践\big_data\data\CPI_trend_categories.png
+[计时] 绘制分类CPI图: 0.95 秒
+[计时] 导出CPI CSV: 0.02 秒
+CPI日度数据已保存至 C:\Users\asus\Desktop\项目实践\big_data\data\cpi_daily.csv
+
+===== CPI统计摘要 =====
+总天数: 1092
+CPI最大值: 132.36 (日期: 2027-10-02)
+CPI最小值: 93.93 (日期: 2026-02-11)
+最新CPI: 106.63 (日期: 2028-05-15)
+基期至今累计变化: 6.63%
+
+===== 性能分析 =====
+运行模式: clickhouse
+原始价格记录数: 5,970,029,466
+商品表记录数: 5,670,000
+分类表记录数: 272
+Python最终处理结果行数: 6,552 (整体1,092行 + 分类5,460行)
+原始数据到绘图数据压缩比例: 911,176.7:1
+本次跑图总耗时: 1581.10 秒
+- ClickHouse连接: 0.55 秒
+- ClickHouse整体CPI查询: 519.27 秒
+- ClickHouse分类CPI查询: 1059.20 秒
+- ClickHouse数据规模统计: 0.25 秒
+- 绘制整体CPI图: 0.82 秒
+- 绘制分类CPI图: 0.95 秒
+- 导出CPI CSV: 0.02 秒
+结论: Join、加权聚合和CPI计算主要在ClickHouse完成，Python只接收按日期/分类聚合后的少量结果，适合扩展到更大数据量。

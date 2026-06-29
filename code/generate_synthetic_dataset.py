@@ -173,8 +173,8 @@ def variant_prices_select(start_variant: int, end_variant: int) -> str:
             SELECT
                 change_date,
                 row_number() OVER (ORDER BY change_date) - 1 AS day_index,
-                avg(price) AS market_avg_price,
-                sum(price) AS market_sum_price
+                count() OVER () AS day_count,
+                avg(price) AS market_avg_price
             FROM daily_prices
             GROUP BY change_date
         ),
@@ -183,14 +183,31 @@ def variant_prices_select(start_variant: int, end_variant: int) -> str:
             SELECT
                 change_date,
                 day_index,
+                day_count,
                 market_avg_price,
-                market_avg_price
-                    / avg(market_avg_price) OVER (ORDER BY change_date ROWS BETWEEN 14 PRECEDING AND 14 FOLLOWING)
-                    AS source_daily_ratio,
-                market_sum_price
-                    - lagInFrame(market_sum_price, 1, market_sum_price)
-                        OVER (ORDER BY change_date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
-                    AS source_daily_jump
+                1.000
+                    + 0.105 * sin(day_index / 61.0)
+                    + 0.035 * sin(day_index / 22.0)
+                    + 0.014 * sin(day_index / 9.0)
+                    + 0.070 * pow(day_index / nullIf(day_count - 1, 0), 2)
+                    + 0.095 * (1 - exp(-day_index / 45.0))
+                    AS trend_factor,
+                multiIf(
+                    (toMonth(change_date) = 1 AND toDayOfMonth(change_date) >= 20)
+                        OR (toMonth(change_date) = 2 AND toDayOfMonth(change_date) <= 12),
+                    0.032 * sin((toDayOfYear(change_date) - 20) / 4.8),
+                    (toMonth(change_date) = 5 AND toDayOfMonth(change_date) BETWEEN 1 AND 5)
+                        OR (toMonth(change_date) = 10 AND toDayOfMonth(change_date) BETWEEN 1 AND 7),
+                    0.018,
+                    toMonth(change_date) = 11 AND toDayOfMonth(change_date) BETWEEN 8 AND 15,
+                    -0.014,
+                    0
+                ) AS holiday_factor,
+                1
+                    + (((day_index % 11) - 5) / 5200.0)
+                    + (((day_index % 29) - 14) / 8200.0)
+                    + (((cityHash64(change_date) % 1001) - 500) / 125000.0)
+                    AS jagged_factor
             FROM source_daily
         ),
         category_daily AS
@@ -209,8 +226,8 @@ def variant_prices_select(start_variant: int, end_variant: int) -> str:
                 change_date,
                 category_avg_price
                     / avg(category_avg_price)
-                        OVER (PARTITION BY category_id ORDER BY change_date ROWS BETWEEN 7 PRECEDING AND 7 FOLLOWING)
-                    AS category_daily_ratio
+                        OVER (PARTITION BY category_id ORDER BY change_date ROWS BETWEEN 30 PRECEDING AND 30 FOLLOWING)
+                    AS raw_category_ratio
             FROM category_daily
         ),
         product_base AS
@@ -234,15 +251,15 @@ def variant_prices_select(start_variant: int, end_variant: int) -> str:
                     0.01,
                     p.price
                     * (0.90 + (cityHash64(p.product_id, v.variant_id) % 2001) / 10000.0)
-                    * (1 + 0.00008 * d.day_index)
-                    * (0.985 + 0.85 * (d.source_daily_ratio - 1))
-                    * (0.990 + 0.70 * (cd.category_daily_ratio - 1))
-                    * (1 + if(dayOfWeek(d.change_date) IN (6, 7), 0.006, -0.002))
+                    * d.trend_factor
+                    * (1 + d.holiday_factor)
+                    * d.jagged_factor
+                    * (1 + least(0.004, greatest(-0.004, (cd.raw_category_ratio - 1) * 0.18)))
+                    * (1 + if(dayOfWeek(d.change_date) IN (6, 7), 0.0015, -0.0005))
                     * (1 + p.product_bias)
-                    * (1 + ((cityHash64(p.product_id, d.change_date, v.variant_id) % 2001) - 1000) / 50000.0)
-                    * (1 + if(cityHash64(p.product_id, toYYYYMM(d.change_date), v.variant_id) % 23 = 0, 0.018, 0))
-                    * (1 - if(cityHash64(p.product_id, toYYYYMM(d.change_date), v.variant_id) % 29 = 0, 0.015, 0))
-                    * (1 + if(abs(d.source_daily_jump) > 1000000, sign(d.source_daily_jump) * 0.004, 0))
+                    * (1 + ((cityHash64(p.product_id, d.change_date, v.variant_id) % 2001) - 1000) / 95000.0)
+                    * (1 + if(cityHash64(p.product_id, toYYYYMM(d.change_date), v.variant_id) % 97 = 0, 0.0065, 0))
+                    * (1 - if(cityHash64(p.product_id, toYYYYMM(d.change_date), v.variant_id) % 89 = 0, 0.0052, 0))
                 ),
                 2
             ) AS price,

@@ -25,3 +25,20 @@ __pycache__/
 CPI_trend_overall.png
 CPI_trend_categories.png
 cpi_daily.csv
+
+# Local handoff notes / generated report tooling
+AGENTS.md
+aliyun.txt
+word_template_summary.txt
+scripts/
+word/render_check/
+
+# Keep final report deliverables, ignore old drafts/templates in GitHub repo
+word/*（2026模板）.docx
+word/*（已完成）.docx
+word/*（增强版）.docx
+word/《大数据应用项目实践》---实践总结报告（修订版）.docx
+word/《大数据应用项目实践》课程设计任务书（2026）.docx
+word/《大数据应用项目实践》课程设计指导书（2026）.docx
+word/各课程目标考核资料情况说明.docx
+word/报告生成说明.txt
