@@ -1,0 +1,67 @@
+name: Run CPI local pipeline
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  run-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Chinese fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python code/test_calculate.py
+
+      - name: Run local CPI pipeline
+        env:
+          MPLBACKEND: Agg
+        run: python code/run_local.py
+
+      - name: Verify generated outputs
+        shell: bash
+        run: |
+          test -s CPI_trend_overall.png
+          test -s CPI_trend_categories.png
+          test -s cpi_daily.csv
+          python - <<'PY'
+          import pandas as pd
+          df = pd.read_csv("cpi_daily.csv")
+          assert len(df) == 1092, len(df)
+          assert {"date", "cpi"} <= set(df.columns)
+          print(df.head())
+          print(df.tail())
+          PY
+
+      - name: Upload result artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpi-local-results
+          path: |
+            CPI_trend_overall.png
+            CPI_trend_categories.png
+            cpi_daily.csv
+            output.txt
+          if-no-files-found: warn
